@@ -97,6 +97,7 @@ def generate_visuals(db: Session, script: Script, video: Video, channel: Channel
                 usage.record(db, provider=row.name, kind="image", model=mc.model_name, task="visual", units=1,
                              cost_usd=mc.cost_per_unit, channel_id=channel.id, video_id=video.id, workflow_run_id=run_id)
             _register(db, video, scene, "image", key, row.name, req.prompt, provider.license_type, provider.license_note, w, h)
+            db.commit()  # don't hold the write lock while the next (possibly slow) image is generated
             made += 1
         else:
             reused += 1
@@ -111,6 +112,7 @@ def generate_visuals(db: Session, script: Script, video: Video, channel: Channel
                                        storage.path(f"videos/{video.id}/clips/scene_{scene.idx:03d}.mp4"))
                     _register(db, video, scene, "video_clip", storage.key_for(out), vrow.name, scene.visual_prompt,
                               "ai_generated", gen.license_note, w, h)
+                    db.commit()
                     clips += 1
                 except Exception as e:  # clip generation is optional: fall back to animated still
                     log.warning("video clip generation failed for scene %s: %s", scene.idx, e)
