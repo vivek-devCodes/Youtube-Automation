@@ -44,7 +44,9 @@ def research(db: Session, idea: ContentIdea, channel: Channel, run_id: int | Non
     for s in found:
         db.add(ResearchSource(idea_id=idea.id, url=s["url"][:800], title=s["title"][:500], publisher=s["publisher"][:200],
                               snippet=s["snippet"], reliability=s["reliability"], published_at=s.get("published_at")))
-    db.flush()
+    # Commit before the (slow) LLM call: holding an open write transaction across it locks
+    # SQLite for every other writer (UI saves, scheduler) for the whole call.
+    db.commit()
     src_text = "\n\n".join(
         f"[{i + 1}] {s['title']} — {s['publisher']} ({s['published_at'].date() if s.get('published_at') else 'undated'})\n"
         f"URL: {s['url']}\n{s['snippet'][:1200]}" for i, s in enumerate(found)
